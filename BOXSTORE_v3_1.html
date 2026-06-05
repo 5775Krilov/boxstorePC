@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>BOXSTORE — Симулятор смены v3</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#f0f0ee;font-family:'Courier New',monospace;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+#hud{background:#0a0a0a;border-bottom:2px solid #D96A4A;padding:6px 14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex-shrink:0;min-height:52px}
+.logo{background:#D96A4A;color:#fff;font-weight:700;font-size:12px;letter-spacing:2px;padding:4px 9px}
+.hb{display:flex;flex-direction:column;gap:1px}
+.hl{font-size:8px;color:#555;letter-spacing:1px;text-transform:uppercase}
+.hv{font-size:13px;font-weight:700}
+.hv.g{color:#22c55e}.hv.w{color:#f59e0b}.hv.b{color:#D96A4A}
+.bar{width:70px;height:5px;background:#222;border-radius:2px;margin-top:2px}
+.bar-f{height:100%;border-radius:2px;transition:width 0.4s}
+#timer{font-size:17px;font-weight:700;color:#f59e0b}
+#spd{background:#222;border:1px solid #444;color:#aaa;font-size:10px;padding:3px 7px;cursor:pointer;border-radius:2px;font-family:'Courier New',monospace}
+#lvl-badge{background:#378ADD22;border:1px solid #378ADD;color:#378ADD;font-size:10px;padding:3px 9px;border-radius:3px}
+.hint-hud{font-size:10px;color:#444;margin-left:auto}
+#cw{flex:1;position:relative;overflow:hidden}
+canvas{display:block}
+
+/* RESULT BANNER - CENTER */
+#rp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f0f0d;border-radius:10px;padding:28px 36px;max-width:600px;width:92%;z-index:250;display:none;text-align:center;animation:popIn 0.3s ease}
+@keyframes popIn{from{transform:translate(-50%,-50%) scale(0.85);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+#rp.good{border:2px solid #22c55e;box-shadow:0 0 40px #22c55e33}
+#rp.bad{border:2px solid #D96A4A;box-shadow:0 0 40px #D96A4A33}
+#rp.neu{border:2px solid #f59e0b;box-shadow:0 0 40px #f59e0b33}
+#rp .rt{font-size:25px;margin-bottom:10px}
+#rp .rn{font-size:18px;font-weight:700;margin-bottom:12px}
+#rp .rb{font-size:15px;color:#bbb;line-height:1.6;margin-bottom:15px}
+#rp .rx{font-size:14px;font-weight:700;margin-bottom:17px}
+#rp .rx.good{color:#22c55e}
+#rp .rx.bad{color:#D96A4A}
+#rp .rx.neu{color:#f59e0b}
+#rp .rcont{font-size:14px;color:#888;font-style:italic;border-top:1px solid #222;padding-top:12px;margin-top:4px;line-height:1.5}
+#rp-close{background:#D96A4A;color:#fff;border:none;font-size:15px;padding:10px 28px;cursor:pointer;border-radius:4px;font-family:'Courier New',monospace;margin-top:12px}
+
+/* EVENT PANEL */
+#ep{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#141414;border:2px solid #D96A4A;border-radius:8px;padding:24px 26px;max-width:560px;width:92%;z-index:200;display:none;box-shadow:0 0 40px #D96A4A44}
+#ep .et{font-size:11px;color:#D96A4A;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+#ep .en{font-size:18px;font-weight:700;margin-bottom:8px;line-height:1.4}
+#ep .eb{font-size:14px;color:#999;margin-bottom:17px;line-height:1.6;border-left:2px solid #D96A4A33;padding-left:13px}
+#ep .eo{display:flex;flex-direction:column;gap:9px}
+.ebtn{background:#1e1e1c;border:1px solid #333;color:#f0f0ee;font-size:14px;padding:12px 16px;cursor:pointer;border-radius:4px;text-align:left;line-height:1.45;font-family:'Courier New',monospace;transition:all 0.15s}
+.ebtn:hover{background:#2a2a28;border-color:#D96A4A}
+
+/* LOG */
+#log{position:absolute;bottom:12px;left:12px;background:#0a0a0aaa;border:1px solid #222;border-radius:4px;padding:7px 10px;max-width:220px;z-index:100}
+#logt{font-size:8px;color:#444;letter-spacing:1px;margin-bottom:3px}
+#logl{font-size:9px;color:#555;line-height:1.7}
+#ctrl{position:absolute;top:8px;right:8px;background:#0a0a0aaa;border:1px solid #222;border-radius:3px;padding:6px 9px;font-size:9px;color:#444;z-index:100;line-height:1.8}
+#ehint{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#f59e0bcc;color:#111;font-size:11px;font-weight:700;padding:4px 14px;border-radius:0 0 6px 6px;z-index:110;display:none}
+
+/* FINAL */
+#fin{position:absolute;inset:0;background:#000e;display:none;z-index:300;align-items:center;justify-content:center}
+#fc{background:#141414;border:2px solid #D96A4A;border-radius:8px;padding:24px;max-width:540px;width:94%;max-height:92vh;overflow-y:auto}
+#fc h2{font-size:18px;margin-bottom:4px}
+.fcs{color:#777;font-size:11px;margin-bottom:14px}
+.fcg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.fcs2{background:#1e1e1c;border-radius:4px;padding:10px 12px}
+.fcs2 .fl{font-size:9px;color:#555;margin-bottom:3px}
+.fcs2 .fv{font-size:18px;font-weight:700}
+.sec-label{font-size:9px;color:#555;letter-spacing:1px;margin:12px 0 6px;text-transform:uppercase}
+.skill-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.skill-row .sn{font-size:10px;color:#888;width:140px;flex-shrink:0}
+.skill-row .sb{flex:1;height:8px;background:#222;border-radius:3px;overflow:hidden}
+.skill-row .sbf{height:100%;border-radius:3px;transition:width 0.6s}
+.skill-row .sv{font-size:10px;color:#aaa;width:32px;text-align:right}
+.skill-row .sk{font-size:9px;width:90px;text-align:right;color:#666}
+.verdict-box{background:#1e1e1c;border-radius:4px;padding:10px 12px;font-size:11px;color:#aaa;line-height:1.6;margin-bottom:8px}
+.verdict-box b{color:#f0f0ee}
+.vbox-str{border-left:3px solid #22c55e}
+.vbox-grow{border-left:3px solid #D96A4A}
+.vbox-main{border-left:3px solid #378ADD}
+#email-section{background:#1e1e1c;border-radius:6px;padding:14px;margin-top:12px}
+#email-section p{font-size:11px;color:#888;margin-bottom:8px}
+#send-btn{background:#D96A4A;color:#fff;border:none;font-size:12px;padding:9px 20px;cursor:pointer;border-radius:4px;font-family:'Courier New',monospace;width:100%;margin-bottom:6px}
+#send-btn:hover{background:#B8543A}
+#send-status{font-size:10px;color:#666;text-align:center}
+#rbtn{background:#333;color:#aaa;border:1px solid #444;font-size:12px;padding:9px 20px;cursor:pointer;border-radius:4px;font-family:'Courier New',monospace;width:100%;margin-top:8px}
+
+/* START / NAME */
+#ss{position:absolute;inset:0;display:flex;z-index:300;align-items:center;justify-content:center;overflow:hidden;
+  background:#5BA8D6;
+  background-image:
+    radial-gradient(circle at 20% 88%, #C97B4A 0 3px, transparent 3px),
+    radial-gradient(circle at 50% 90%, #C97B4A 0 3px, transparent 3px),
+    radial-gradient(circle at 80% 87%, #C97B4A 0 3px, transparent 3px),
+    linear-gradient(#5BA8D6 0%, #7CC0E8 55%, #8FD0F0 70%);
+  image-rendering:pixelated;
+}
+/* пиксельная земля — кирпичная кладка как на референсе */
+#ss::after{content:'';position:absolute;left:0;right:0;bottom:0;height:130px;z-index:0;
+  background:
+    /* вертикальные швы — ряд 1 */
+    repeating-linear-gradient(90deg, transparent 0 62px, #6E3220 62px 66px),
+    /* вертикальные швы — ряд 2 (смещён) — рисуется поверх через второй слой ниже */
+    /* горизонтальные швы между рядами кирпича */
+    repeating-linear-gradient(0deg, #9B4A2F 0 30px, #6E3220 30px 34px),
+    /* трава сверху */
+    linear-gradient(#7BB23E 0 16px, #6BA033 16px 24px, #9B4A2F 24px 100%);
+  box-shadow:inset 0 7px 0 #5C8A2A, inset 0 16px 0 #87C24A;
+}
+/* второй слой земли — смещённые швы чётных рядов + блики кирпича */
+#ss .ground2{position:absolute;left:0;right:0;bottom:0;height:106px;z-index:0;pointer-events:none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 31px, #6E3220 31px 35px, transparent 35px 66px),
+    repeating-linear-gradient(0deg, transparent 0 34px, transparent 34px 68px);
+  background-size:66px 68px,66px 68px;
+  mix-blend-mode:multiply;opacity:.55;
+}
+/* пиксельные облака */
+.cloud{position:absolute;z-index:0;background:#fff;
+  box-shadow:
+    14px 0 0 #fff, 28px 0 0 #fff, -14px 0 0 #fff,
+    0 -12px 0 #fff, 14px -12px 0 #fff,
+    7px -22px 0 #eef6fb, 21px -22px 0 #eef6fb;
+  width:14px;height:14px;border-radius:0;opacity:.95;
+  image-rendering:pixelated;
+  will-change:transform;
+}
+.cloud.c1{top:60px;left:-6%;transform:scale(2.2);animation:drift1 38s linear infinite}
+.cloud.c2{top:120px;left:-6%;transform:scale(1.6);animation:drift2 52s linear infinite}
+.cloud.c3{top:40px;left:-6%;transform:scale(1.9);animation:drift3 46s linear infinite}
+.cloud.c4{top:150px;left:-6%;transform:scale(1.3);opacity:.8;animation:drift4 60s linear infinite}
+.cloud.c5{top:90px;left:-6%;transform:scale(1.1);opacity:.85;animation:drift2 43s linear infinite}
+.cloud.c6{top:30px;left:-6%;transform:scale(1.5);animation:drift3 56s linear infinite}
+.cloud.c7{top:175px;left:-6%;transform:scale(1.0);opacity:.75;animation:drift1 49s linear infinite}
+@keyframes drift1{from{transform:translateX(0) scale(2.2)}to{transform:translateX(118vw) scale(2.2)}}
+@keyframes drift2{from{transform:translateX(0) scale(1.6)}to{transform:translateX(118vw) scale(1.6)}}
+@keyframes drift3{from{transform:translateX(0) scale(1.9)}to{transform:translateX(118vw) scale(1.9)}}
+@keyframes drift4{from{transform:translateX(0) scale(1.3)}to{transform:translateX(118vw) scale(1.3)}}
+
+/* ЗАВОДЫ по бокам — массивные, от края экрана */
+.factory{position:absolute;bottom:96px;z-index:1;image-rendering:pixelated}
+.factory.left{left:0;transform:scale(2);transform-origin:bottom left}
+.factory.right{right:0;transform:scale(2);transform-origin:bottom right}
+/* корпус завода */
+.fbody{position:relative;width:130px;height:120px;background:#6B7280;border:4px solid #4B5563;box-shadow:0 6px 0 #374151}
+.fbody.wide{width:175px;height:100px}
+/* окошки */
+.fbody::before{content:'';position:absolute;top:18px;left:16px;width:16px;height:16px;background:#F5C24A;
+  box-shadow:
+    34px 0 0 #F5C24A, 68px 0 0 #F5C24A,
+    0 32px 0 #F5C24A, 34px 32px 0 #F5C24A, 68px 32px 0 #F5C24A,
+    0 64px 0 #F5C24A, 34px 64px 0 #F5C24A, 68px 64px 0 #F5C24A;}
+.fbody.wide::before{
+  box-shadow:
+    34px 0 0 #F5C24A,68px 0 0 #F5C24A,102px 0 0 #F5C24A,136px 0 0 #F5C24A,
+    0 32px 0 #F5C24A,34px 32px 0 #F5C24A,68px 32px 0 #F5C24A,102px 32px 0 #F5C24A,136px 32px 0 #F5C24A,
+    0 60px 0 #F5C24A,34px 60px 0 #F5C24A,68px 60px 0 #F5C24A,102px 60px 0 #F5C24A,136px 60px 0 #F5C24A;}
+/* труба — выше и толще */
+.fpipe{position:absolute;width:26px;height:54px;background:#52525B;border:3px solid #3F3F46;top:-54px}
+.fpipe.p1{left:22px}
+.fpipe.p2{left:80px}
+.fpipe.wide1{left:30px}
+.fpipe.wide2{left:120px}
+/* колечки дыма */
+.smoke{position:absolute;width:18px;height:18px;border-radius:50%;background:rgba(220,220,225,0.85);
+  bottom:0;left:50%;margin-left:-9px;opacity:0;}
+.fpipe .smoke.s1{animation:puff 4.6s ease-out infinite}
+.fpipe .smoke.s2{animation:puff 4.6s ease-out infinite 1.5s}
+.fpipe .smoke.s3{animation:puff 4.6s ease-out infinite 3s}
+.fpipe.widepace .smoke.s1{animation:puff 5.6s ease-out infinite}
+.fpipe.widepace .smoke.s2{animation:puff 5.6s ease-out infinite 1.9s}
+.fpipe.widepace .smoke.s3{animation:puff 5.6s ease-out infinite 3.8s}
+@keyframes puff{
+  0%{opacity:0;transform:translateY(0) scale(0.5)}
+  15%{opacity:.85}
+  100%{opacity:0;transform:translateY(-180px) scale(2.6)}
+}
+
+#sc{position:relative;z-index:2;background:rgba(20,16,14,0.93);border:3px solid #E8A06A;border-radius:4px;padding:26px 28px;max-width:430px;width:92%;text-align:center;
+  box-shadow:0 0 0 3px rgba(20,16,14,0.93), 6px 6px 0 rgba(0,0,0,0.3);
+  image-rendering:auto;}
+/* ЛОГОТИП BOXSTORE Академия */
+.brand{display:flex;flex-direction:column;align-items:center;margin-bottom:16px}
+.brand .bx{background:#1a1a18;color:#fff;font-weight:700;font-size:22px;letter-spacing:3px;padding:7px 16px;font-family:'Arial Black','Arial',sans-serif;position:relative;border:2px solid #E8A06A}
+.brand .bx sup{font-size:10px;top:-8px}
+.brand .acad{color:#E8A06A;font-size:12px;letter-spacing:6px;text-transform:uppercase;margin-top:6px;font-weight:600}
+.lg2{display:none}
+#sc h1{font-size:18px;margin-bottom:6px;color:#f5f0ec}
+#sc p{color:#9a8f88;font-size:11px;margin-bottom:16px;line-height:1.7}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+.ss2{background:#241e1a;border-radius:3px;padding:8px;border:1px solid #3a322c}
+.ss2 .sn2{font-size:17px;font-weight:700;color:#E8A06A}
+.ss2 .sl{font-size:9px;color:#7a6f68;margin-top:1px}
+#name-inp{width:100%;background:#241e1a;border:1px solid #4a4038;color:#f0f0ee;font-size:14px;padding:10px 12px;border-radius:4px;font-family:'Courier New',monospace;margin-bottom:12px;text-align:center}
+#name-inp:focus{outline:none;border-color:#E8A06A}
+#name-inp::placeholder{color:#5a5048}
+#sbtn{background:#D96A4A;color:#fff;border:none;font-size:13px;padding:12px 28px;cursor:pointer;border-radius:4px;font-family:'Courier New',monospace;width:100%;font-weight:700;letter-spacing:1px;box-shadow:0 3px 0 #A8472E;transition:all .1s}
+#sbtn:hover{background:#E07A56}
+#sbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #A8472E}
+#name-err{font-size:10px;color:#E8856A;margin-bottom:8px;display:none}
+.grp-btn{background:#241e1a;color:#f0f0ee;border:2px solid #4a4038;font-size:13px;font-weight:600;padding:10px 6px;border-radius:6px;font-family:'Courier New',monospace;cursor:pointer;transition:all .12s}
+.grp-btn:hover{border-color:#E8A06A}
+.grp-btn.sel{background:#D96A4A;border-color:#E8A06A;color:#fff}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="logo">BOXSTORE<span style="opacity:.65;font-weight:400"> Академия</span></div>
+  <div id="timer">08:00</div>
+  <div id="spd" style="background:#241e1a;border:1px solid #4a4038;color:#E8A06A;font-size:10px;padding:3px 9px;border-radius:2px">▶▶▶ x6</div>
+  <div class="hb"><div class="hl">ОЕЕ</div><div id="ov" class="hv w">62%</div><div class="bar"><div id="of" class="bar-f" style="width:62%;background:#f59e0b"></div></div></div>
+  <div class="hb"><div class="hl">Листов</div><div id="shv" class="hv">0/150</div></div>
+  <div class="hb"><div class="hl">Команда</div><div id="mv" class="hv w">😐 Нейтр.</div></div>
+  <div class="hb"><div class="hl">Опыт</div><div id="xv" class="hv">0 XP</div><div class="bar"><div id="xf" class="bar-f" style="width:0%;background:#378ADD"></div></div></div>
+  <div id="lvl-badge">Ур.1 · Рабочий</div>
+  <div id="name-badge" style="font-size:11px;color:#666;margin-left:8px"></div>
+  <div class="hint-hud">WASD · движение &nbsp;|&nbsp; ENTER · взаимодействие</div>
+</div>
+
+<div id="cw">
+<canvas id="c"></canvas>
+
+<!-- RESULT BANNER CENTER -->
+<div id="rp">
+  <div class="rt" id="rt-icon"></div>
+  <div class="rn" id="rt"></div>
+  <div class="rb" id="rb"></div>
+  <div class="rx" id="rx"></div>
+  <div class="rcont" id="rcont"></div>
+  <button id="rp-close" onclick="closeResult()">Продолжить смену →</button>
+</div>
+
+<div id="ep">
+  <div class="et" id="et"></div>
+  <div class="en" id="en"></div>
+  <div class="eb" id="eb"></div>
+  <div class="eo" id="eo"></div>
+</div>
+
+<div id="log"><div id="logt">ЖУРНАЛ</div><div id="logl">08:00 Смена началась</div></div>
+<div id="ctrl">WASD · движение<br>ENTER · взаимодействие<br>! · активное событие</div>
+<div id="ehint">[ ENTER ] — нажми для взаимодействия</div>
+
+<!-- FINAL -->
+<div id="fin">
+<div id="fc">
+  <h2 id="ft">Смена завершена</h2>
+  <div class="fcs" id="fs2"></div>
+  <div class="fcg">
+    <div class="fcs2"><div class="fl">Листов выпущено</div><div class="fv" id="fsh"></div></div>
+    <div class="fcs2"><div class="fl">ОЕЕ смены</div><div class="fv" id="fo"></div></div>
+    <div class="fcs2"><div class="fl">Очки опыта</div><div class="fv" style="color:#378ADD" id="fx"></div></div>
+    <div class="fcs2"><div class="fl">Уровень</div><div class="fv" style="color:#22c55e" id="fl2"></div></div>
+  </div>
+  <div class="sec-label">Профиль навыков</div>
+  <div id="skill-bars"></div>
+  <div class="sec-label">Общий анализ</div>
+  <div class="verdict-box vbox-main" id="fv2"></div>
+  <div class="sec-label">Сильные стороны</div>
+  <div class="verdict-box vbox-str" id="fstr"></div>
+  <div class="sec-label">Зона роста</div>
+  <div class="verdict-box vbox-grow" id="fgrow"></div>
+  <div class="sec-label">Рекомендации</div>
+  <div class="verdict-box" id="frec"></div>
+  <div id="email-section" style="background:#1e1e1c;border-radius:6px;padding:14px;margin-top:12px;text-align:center">
+    <div style="font-size:28px;margin-bottom:8px">📊</div>
+    <div id="send-status" style="font-size:13px;font-weight:600;color:#22c55e;margin-bottom:6px">Отправка результата...</div>
+    <div style="font-size:11px;color:#888;line-height:1.6">Результат автоматически уходит руководителю.<br>Можно также сделать скриншот.</div>
+  </div>
+  <button id="rbtn" onclick="location.reload()">Новая смена</button>
+</div>
+</div>
+
+<!-- START -->
+<div id="ss">
+<div class="ground2"></div>
+<!-- Заводы -->
+<div class="factory left">
+  <div class="fpipe p1"><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div></div>
+  <div class="fpipe p2"><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div></div>
+  <div class="fbody"></div>
+</div>
+<div class="factory right">
+  <div class="fpipe wide1 widepace"><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div></div>
+  <div class="fpipe wide2 widepace"><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div></div>
+  <div class="fbody wide"></div>
+</div>
+<div class="cloud c1" style="animation-delay:-6s"></div>
+<div class="cloud c2" style="animation-delay:-30s"></div>
+<div class="cloud c3" style="animation-delay:-18s"></div>
+<div class="cloud c4" style="animation-delay:-45s"></div>
+<div class="cloud c5" style="animation-delay:-22s"></div>
+<div class="cloud c6" style="animation-delay:-40s"></div>
+<div class="cloud c7" style="animation-delay:-12s"></div>
+<div id="sc">
+  <div class="brand">
+    <div class="bx">BOXSTORE<sup>®</sup></div>
+    <div class="acad">Академия</div>
+  </div>
+  <h1>Симулятор смены</h1>
+  <p>Ты — старший оператор участка раскроя.<br>Ходи по цеху, реагируй на события, управляй командой.<br>Цель: 150 листов, ОЕЕ ≥ 70%</p>
+  <div class="sg">
+    <div class="ss2"><div class="sn2">15</div><div class="sl">событий</div></div>
+    <div class="ss2"><div class="sn2">4</div><div class="sl">навыка</div></div>
+    <div class="ss2"><div class="sn2">~15</div><div class="sl">минут</div></div>
+  </div>
+  <input id="name-inp" type="text" placeholder="Введи своё ФИО" maxlength="50">
+  <div id="name-err">Пожалуйста, введи ФИО перед началом</div>
+  <div style="font-size:12px;font-weight:600;color:#E8A06A;margin:4px 0 8px;letter-spacing:1px">ВЫБЕРИ СВОЮ ГРУППУ</div>
+  <div id="group-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:6px">
+    <button type="button" class="grp-btn" data-group="Смена 1">Смена 1</button>
+    <button type="button" class="grp-btn" data-group="Смена 2">Смена 2</button>
+    <button type="button" class="grp-btn" data-group="Смена 3">Смена 3</button>
+    <button type="button" class="grp-btn" data-group="Выходная">Выходная</button>
+    <button type="button" class="grp-btn" data-group="АУП">АУП</button>
+    <button type="button" class="grp-btn" data-group="Офис">Офис</button>
+  </div>
+  <div id="group-err" style="display:none;color:#E8856A;font-size:10px;margin-bottom:8px">Пожалуйста, выбери группу</div>
+  <button id="sbtn" onclick="startGame()">Начать смену →</button>
+</div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const wrap=document.getElementById('cw');
+const WW=1280,WH=740;
+function wx(x){return x*canvas.width/WW}
+function wy(y){return y*canvas.height/WH}
+function ws(s){return s*Math.min(canvas.width/WW,canvas.height/WH)}
+function resize(){canvas.width=wrap.clientWidth;canvas.height=wrap.clientHeight}
+resize();window.addEventListener('resize',resize);
+
+const MAT={'белый':'#f0f0f0','бурый':'#8B5E3C','чёрный':'#222','лайм':'#7ec850','барби':'#ff69b4','небо':'#87ceeb','розовый':'#ffb6c1','серый':'#999','ягодный':'#8B1A4A'};
+
+const pallets=[
+  {x:55,y:6,w:54,h:44,c1:'белый',c2:null,size:'2300×1600'},{x:115,y:6,w:54,h:44,c1:'белый',c2:null,size:'2300×1355'},
+  {x:175,y:6,w:54,h:44,c1:'белый',c2:null,size:'2300×1200'},{x:235,y:6,w:54,h:44,c1:'белый',c2:'белый',size:'2300×1030'},
+  {x:295,y:6,w:54,h:44,c1:'бурый',c2:null,size:'1900×1200'},{x:355,y:6,w:54,h:44,c1:'бурый',c2:null,size:'2300×1600'},
+  {x:415,y:6,w:54,h:44,c1:'бурый',c2:null,size:'2300×1355'},{x:475,y:6,w:54,h:44,c1:'бурый',c2:null,size:'2300×1200'},
+  {x:535,y:6,w:54,h:44,c1:'чёрный',c2:null,size:'2300×1030'},{x:595,y:6,w:54,h:44,c1:'чёрный',c2:null,size:'1230×1590'},
+  {x:655,y:6,w:54,h:44,c1:'чёрный',c2:null,size:'1900×1230'},{x:715,y:6,w:54,h:44,c1:'чёрный',c2:'чёрный',size:'1230×1060'},
+  {x:775,y:6,w:54,h:44,c1:'ягодный',c2:'белый',size:'1600×1230'},{x:835,y:6,w:54,h:44,c1:'серый',c2:'белый',size:'1900×1230'},
+  {x:895,y:6,w:54,h:44,c1:'розовый',c2:'небо',size:'1900×1230'},{x:955,y:6,w:54,h:44,c1:'небо',c2:'розовый',size:'1600×1230'},
+  {x:1015,y:6,w:54,h:44,c1:'лайм',c2:'барби',size:'1600×1230'},{x:1075,y:6,w:54,h:44,c1:'лайм',c2:null,size:'1600×1230'},
+  {x:1135,y:6,w:54,h:44,c1:'бурый',c2:null,size:'1900×1230'},
+];
+
+// Machines: vertical, tables up/down, operator above center
+const machinePairs=[];
+for(let p=0;p<4;p++){
+  const bx=90+p*295,by=145,mw=88,mh=95,tw=52,th=46;
+  machinePairs.push({
+    id:p,
+    m1:{id:p*2+1,x:bx,y:by,w:mw,h:mh,on:true,prog:Math.random()*0.8,
+        tT:{x:bx+4,y:by-th-3,w:tw,h:th},tB:{x:bx+4,y:by+mh+3,w:tw,h:th},
+        bag:{x:bx+mw+6,y:by+25,w:22,h:32}},
+    m2:{id:p*2+2,x:bx+mw+55,y:by,w:mw,h:mh,on:true,prog:Math.random()*0.8,
+        tT:{x:bx+mw+59,y:by-th-3,w:tw,h:th},tB:{x:bx+mw+59,y:by+mh+3,w:tw,h:th},
+        bag:{x:bx+mw+42,y:by+25,w:22,h:32}},
+    opX:bx+mw+27,opY:by-14,opName:`Резчик ${p*2+1}/${p*2+2}`,
+  });
+}
+
+// Row 2 - closer to row 1
+const row2=[
+  {type:'st9',x:980,y:370,w:155,h:85,label:'Ст.9 (самосборный)',tL:{x:825,y:388,w:70,h:48},tR:{x:1140,y:388,w:70,h:48},opX:1060,opY:478},
+  {type:'st10',x:830,y:370,w:78,h:85,label:'Ст.10'},
+  {type:'lam',x:698,y:370,w:88,h:85,label:'Ламинатор'},
+  {type:'uv',x:566,y:370,w:88,h:85,label:'УФ принтер\n~скоро~'},
+  {type:'shelf',x:472,y:370,w:66,h:85,label:'Стеллаж'},
+  {type:'plastic',x:250,y:370,w:190,h:85,label:'Гибка пластика',conv:{x:385,y:380,w:18,h:65}},
+];
+
+const packTables=[
+  {x:200,y:510,w:88,h:62,label:'Стол уп.1',op:{x:244,y:580,name:'Упаковщик 1'}},
+  {x:330,y:510,w:88,h:62,label:'Стол уп.2',op:{x:374,y:580,name:'Упаковщик 2'}},
+  {x:460,y:510,w:88,h:62,label:'Стол уп.3',op:null},
+];
+const palletsOut=[
+  {x:640,y:510,w:115,h:62,label:'Поддоны OZON'},
+  {x:775,y:510,w:115,h:62,label:'Поддоны WB'},
+  {x:910,y:510,w:115,h:62,label:'Поддоны MOOL'},
+];
+const trash={x:24,y:245,w:30,h:46};
+
+// Corridors — проходы строго в зазорах между рядами + боковые магистрали
+const corridors=[
+  {x:0,y:100,w:WW,h:36},        // верх: хранение ↔ 1-й ряд (100–136)
+  {x:0,y:292,w:WW,h:76},        // между 1-м и 2-м рядом (292–368)
+  {x:0,y:460,w:WW,h:48},        // между 2-м рядом и упаковкой (460–508)
+  {x:0,y:578,w:WW,h:152},       // проход упаковки под столами (578–730)
+  {x:0,y:100,w:56,h:630},       // левая вертикальная магистраль
+  {x:WW-56,y:100,w:56,h:630},   // правая вертикальная магистраль
+  {x:556,y:508,w:84,h:74},      // центральный спуск к зоне упаковки
+];
+for(let p=0;p<3;p++){
+  const x=machinePairs[p].m2.x+machinePairs[p].m2.w;
+  corridors.push({x:x,y:130,w:machinePairs[p+1].m1.x-x,h:238}); // 130–368, не залезает на 2-й ряд
+}
+function inCorridor(px,py){for(const c of corridors)if(px>=c.x&&px<=c.x+c.w&&py>=c.y&&py<=c.y+c.h)return true;return false;}
+
+const player={x:280,y:320,speed:155,animT:0};
+let playerName='';
+let playerGroup='';
+let gameStartMs=0;
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbxokPRk_qp9DjOBMcDyvFmA5-o_-Tb7Bjb0z3oxgByCvIZ7PK_nRXCYrdWJLTjat8f1Cg/exec';
+
+const G={running:false,eventActive:false,resultShowing:false,speed:6,time:8*60,timeEnd:16*60,oee:0.62,sheets:0,sheetsTarget:150,xp:0,level:1,mood:50,logLines:['08:00 Смена началась'],resolved:new Set(),activeEvents:[],scheduled:[],skillScores:{task:0,people:0,loss:0,authority:0},skillMax:{task:0,people:0,loss:0,authority:0}};
+
+const EVENTS=[
+  {id:'wrong_side',time:25,x:machinePairs[1].opX,y:machinePairs[1].opY,tag:'Качество · СОП п.2.2',
+   title:'Лист лайм-барби положен неправильно',
+   body:'Клиент заказал лайм-барби. СОП: лайм кладётся ВНИЗ (лицом к столу), барби вверх — оператор её видит. Резчик положил наоборот. На лицевой стороне (лайм) — прогары от лазера. Весь лист в брак.',skill:'loss',
+   opts:[
+    {t:'Попросить опытного коллегу объяснить новичку',s:1,type:'neu',fb:'Объяснил по-своему. Стандарт размыт.',tool:'Делегирование без контроля стандарта',xp:8,oee:0.0,mood:0},
+    {t:'Остановить станок, на примере показать как класть лист, проверить следующий',s:2,type:'good',fb:'Правило закреплено. Следующие листы — без брака.',tool:'Наставнический стиль + confirm back',xp:30,oee:0.03,mood:8},
+    {t:'Сказать «переделай» и идти дальше',s:1,type:'neu',fb:'Переделал. Через день та же ошибка на другом цвете.',tool:'Директивный стиль без обоснования',xp:10,oee:0.01,mood:-3},
+    {t:'Списать лист в брак и продолжить — объяснять некогда',s:0,type:'bad',fb:'Следующие 3 листа тоже в брак. Клиент получил дефект.',tool:'Нет инструмента = системная потеря',xp:3,oee:-0.04,mood:-5},
+   ]},
+  {id:'no_clamp',time:55,x:machinePairs[0].opX,y:machinePairs[0].opY,tag:'Безопасность · СОП п.2.3',
+   title:'Прижим не установлен — сопло стащило лист',
+   body:'Гнутый лист. Галочка в системе не стоит. Запустили раскрой. Сопло зацепило выпуклую часть — стащило лист со стола. Раскрой сорван, лист испорчен, 8 минут потеряно.',skill:'loss',
+   opts:[
+    {t:'Записать случай в журнал и идти дальше',s:0,type:'bad',fb:'В журнале запись есть. В голове оператора — нет.',tool:'Фиксация без системного решения',xp:5,oee:-0.02,mood:0},
+    {t:'Добавить в проверку начала смены пункт про прижимы на гнутых листах',s:2,type:'good',fb:'Чек-лист работает — все видят, не только один оператор.',tool:'5С Стандартизация + чек-лист',xp:28,oee:0.02,mood:3},
+    {t:'Ввести правило: перед стартом на гнутом листе — пауза и проверка прижимов',s:2,type:'good',fb:'Системное решение. Следующий месяц — ни одного инцидента.',tool:'5С Стандартизация + визуальный контроль',xp:35,oee:0.04,mood:5},
+    {t:'Сделать оператору замечание: «будь внимательнее»',s:0,type:'bad',fb:'Кивнул. Через неделю тот же случай с другим резчиком.',tool:'Точечное замечание без системного решения',xp:5,oee:-0.01,mood:-8},
+   ]},
+  {id:'speed_lowered',time:80,x:machinePairs[2].m1.x+44,y:machinePairs[2].m1.y+47,tag:'Дисциплина · Инициатива',
+   title:'Оператор своевольно снизил скорость на станке 5',
+   body:'Резчик 5/6 без разрешения понизил скорость резки на станке 5 «чтобы качество было лучше». Произошла поломка узла подачи — инженеры вызваны, но приедут через 1.5 часа. Станок встал.',skill:'authority',
+   opts:[
+    {t:'Ничего — поломки случаются, дождаться инженера',s:0,type:'bad',fb:'Правило не введено. Через месяц тот же сценарий на другом станке.',tool:'Нет системного решения',xp:3,oee:-0.03,mood:0},
+    {t:'Спокойно разобрать с ним: что сделал, к чему привело, и почему не согласовал',s:2,type:'good',fb:'Оказалось — хотел как лучше. Объяснил: изменения параметров только через заявку. Зафиксировали правило.',tool:'SBI + правило изменения параметров',xp:30,oee:0.01,mood:2},
+    {t:'Жёстко: «ты сломал станок, будешь отвечать»',s:0,type:'bad',fb:'Защитная реакция. Остаток смены — напряжение в бригаде.',tool:'Обвинение без разбора причин',xp:5,oee:-0.02,mood:-18},
+    {t:'Закрепить правило: параметры станков меняет только старший или инженер',s:2,type:'good',fb:'Правило введено. Остальные операторы тоже узнали.',tool:'Стандартизация параметров + авторитет',xp:25,oee:0.0,mood:0},
+   ]},
+  {id:'tired_worker',time:110,x:packTables[1].op.x,y:packTables[1].op.y,tag:'Работа с людьми · Состояние',
+   title:'Упаковщик 2 не выспался — работает очень медленно',
+   body:'Упаковщик 2 зевает, движения замедленные, темп в 2 раза ниже нормы. За 2 часа упаковал 60 деталей вместо 130. Говорит: «Нормально, справлюсь».',skill:'people',
+   opts:[
+    {t:'Отправить его домой',s:1,type:'neu',fb:'Человек уехал. Бригада минус один. Перегрузка остальных.',tool:'Радикальное решение без поиска альтернатив',xp:8,oee:-0.02,mood:-5},
+    {t:'Поговорить: как он, что мешает темпу, что поможет — и договориться о шаге',s:2,type:'good',fb:'Признал что не спал. Предложил выпить кофе и поставить перерыв через 30 мин. Темп вырос на 60%.',tool:'GROW-разговор + поддерживающий стиль',xp:28,oee:0.02,mood:10},
+    {t:'Дать ему операцию полегче, ускорить остальных',s:2,type:'good',fb:'Правильное ситуативное решение. План выполнен, человек не сломлен.',tool:'Ситуационное лидерство + перераспределение',xp:25,oee:0.02,mood:5},
+    {t:'«Работай быстрее, у нас план»',s:0,type:'bad',fb:'Обиделся. Темп не вырос, ошибок стало больше.',tool:'Давление без понимания причины',xp:5,oee:-0.02,mood:-12},
+   ]},
+  {id:'card_not_closed',time:95,x:680,y:320,tag:'Процесс · СОП п.2.12',
+   title:'Карточка заказа не закрыта — дублирование в очереди',
+   body:'Резчик 5/6 выполнил заказ но не закрыл карточку в системе. Через 40 минут система поставила заказ повторно. Начали резать — потратили лист и 12 минут до того как заметили.',skill:'task',
+   opts:[
+    {t:'Повесить на стенд: «ЗАКРЫВАЙ КАРТОЧКУ!»',s:1,type:'neu',fb:'Неделю работает. Потом привыкают и не читают.',tool:'Визуальный менеджмент без системы',xp:10,oee:0.01,mood:0},
+    {t:'Самому закрыть карточку и пойти дальше',s:0,type:'bad',fb:'Ты закрыл. Резчик не научился. Завтра то же самое.',tool:'Нет обучения — нет изменений',xp:3,oee:0.0,mood:0},
+    {t:'Задать правило: после каждого раскроя сразу закрывать карточку, проверка — скриншот',s:2,type:'good',fb:'Чёткое правило. Ни одного дублирования за смену.',tool:'4W1H + критерий приёмки',xp:30,oee:0.03,mood:5},
+    {t:'Разобрать на планёрке, что мы теряем при дублировании',s:2,type:'good',fb:'Команда поняла последствия. Мотивация — внутренняя.',tool:'Вовлечение через понимание последствий',xp:25,oee:0.02,mood:8},
+   ]},
+  {id:'idle_worker',time:130,x:machinePairs[2].opX,y:machinePairs[2].opY,tag:'Видение потерь · Перекрываемое время',
+   title:'Резчик смотрит в телефон пока режет станок',
+   body:'Станок работает, стол не выехал ещё 120 секунд. Рядом — 180 деталей ждут упаковки. По СОП: пока режет станок (283с) — оператор упаковывает (240с). Это перекрываемое время.',skill:'loss',
+   opts:[
+    {t:'Сделать замечание при всех: «убери телефон»',s:0,type:'bad',fb:'Убрал. Обиделся. Работал медленнее.',tool:'Публичная критика без задачи',xp:5,oee:-0.01,mood:-12},
+    {t:'Ничего — станок работает, формально норма',s:0,type:'bad',fb:'47 мин × смена = сотни потерянных деталей в месяц.',tool:'Нет видения потерь',xp:0,oee:-0.02,mood:0},
+    {t:'Показать: пока станок режет, можно упаковать 50 деталей — дать эту задачу',s:2,type:'good',fb:'Понял. До обеда упакует +180 деталей без лишних людей.',tool:'Перекрываемое время из СОП п.2',xp:25,oee:0.03,mood:5},
+    {t:'Спросить его самого, чем полезным можно занять это время',s:2,type:'good',fb:'Сам предложил упаковку. Мотивация выше.',tool:'GROW: активизация инициативы',xp:28,oee:0.02,mood:8},
+   ]},
+  {id:'no_sheets',time:160,x:340,y:400,tag:'Видение потерь · Запасы',
+   title:'Паллета 2300×1355 белый почти пустая',
+   body:'Осталось ~8 листов. Станки 3/4 и 5/6 работают с этим форматом. Через 15 минут оба встанут одновременно.',skill:'loss',
+   opts:[
+    {t:'Сразу заказать подачу со склада и предупредить обе пары операторов',s:2,type:'good',fb:'Листы за 12 мин. Станки не встали. Потерь нет.',tool:'Проактивное управление запасами',xp:25,oee:0.03,mood:5},
+    {t:'Переключить одну пару на другой формат',s:1,type:'neu',fb:'Спасли одну пару. Вторая всё равно встала.',tool:'Частичное решение',xp:12,oee:-0.02,mood:0},
+    {t:'Попросить резчика сходить за листами',s:1,type:'neu',fb:'Сходил — 8 минут потеряно. Листы нашли.',tool:'Делегирование задачи',xp:10,oee:-0.01,mood:2},
+    {t:'Подождать — может кто-то сам заметит',s:0,type:'bad',fb:'Через 18 мин оба стана встали. 72 минуты суммарного простоя.',tool:'Нет проактивности',xp:0,oee:-0.06,mood:-8},
+   ]},
+  {id:'5s_check',time:185,x:40,y:260,tag:'5С · Стандарт рабочего места',
+   title:'Аудит 5С — ты проводишь еженедельную проверку',
+   body:'Пятница. Ты проходишь по участку с чек-листом 5С. Между станками 4 и 5 — обрезки картона на полу. Бэг переполнен. Стол станка 3 — без маркировки зон. Инструмент лежит произвольно.',skill:'loss',
+   opts:[
+    {t:'Сфотографировать нарушения и показать команде как пример «так нельзя»',s:2,type:'good',fb:'Визуальный пример работает сильнее слов. Команда увидела разницу.',tool:'Визуальный менеджмент + 5С',xp:25,oee:0.01,mood:5},
+    {t:'Самому убрать и разметить — так быстрее',s:0,type:'bad',fb:'Убрал. Через неделю та же картина. Ты снова убираешь.',tool:'Тушение пожара вместо системы',xp:5,oee:0.0,mood:-5},
+    {t:'Ничего — скоро обед, разберёмся потом',s:0,type:'bad',fb:'5С аудит в пятницу: -12 баллов. Начальник задал вопросы.',tool:'Нет стандарта = нет порядка',xp:3,oee:-0.01,mood:-5},
+    {t:'Зафиксировать нарушения, разобрать с командой, назначить ответственных по зонам',s:2,type:'good',fb:'5С аудит +15 баллов следующую неделю. Команда понимает зачем.',tool:'5С: Сортировка + Стандартизация + Совершенствование',xp:30,oee:0.02,mood:8},
+   ]},
+  {id:'8d_problem',time:210,x:machinePairs[1].m1.x+44,y:machinePairs[1].m1.y+47,tag:'Решение проблем · 8D/5 Почему',
+   title:'Станок 3 третий раз за неделю даёт косой рез',
+   body:'Третий случай за неделю: косой рез на станке 3. Резчик говорит «не знаю почему». В первые два раза проблему закрывали перенастройкой. Заказчик начинает замечать.',skill:'task',
+   opts:[
+    {t:'Снова перенастроить станок — в третий раз',s:0,type:'bad',fb:'Четвёртый раз. Заказчик написал претензию.',tool:'Временная мера без коренной причины',xp:5,oee:-0.03,mood:-5},
+    {t:'Вызвать инженера для диагностики',s:1,type:'neu',fb:'Инженер нашёл проблему. Но без 5 Почему — причина не задокументирована.',tool:'Правильное действие без системного закрепления',xp:15,oee:0.01,mood:0},
+    {t:'Докопаться до корня: косой рез → луч смещается → линза грязная → нет графика чистки',s:2,type:'good',fb:'Нашли корень: нет регламента чистки оптики. Ввели — проблема ушла.',tool:'5 Почему / 8D: D4 коренная причина',xp:35,oee:0.04,mood:5},
+    {t:'Перевести заказы со станка 3 на другие',s:1,type:'neu',fb:'Заказы выполнены. Станок 3 всё ещё с косым резом.',tool:'Обход проблемы без решения',xp:8,oee:-0.01,mood:0},
+   ]},
+  {id:'communication',time:240,x:packTables[0].op.x,y:packTables[0].op.y,tag:'Коммуникация · Обратная связь',
+   title:'Упаковщик 1 хочет поговорить — у него есть идея',
+   body:'Упаковщик 1 подходит: «Я заметил, что если развернуть тележку другой стороной — удобнее укладывать и быстрее. Можно попробовать?» Ты занят, времени мало.',skill:'people',
+   opts:[
+    {t:'«Это не твоя работа — упаковывай по стандарту»',s:0,type:'bad',fb:'Закрытый сотрудник. Инициатива убита навсегда.',tool:'Автократия убивает кайдзен',xp:0,oee:-0.01,mood:-20},
+    {t:'«Запиши в листок улучшений, посмотрю после смены»',s:1,type:'neu',fb:'Записал. Ты посмотрел вечером — идея хорошая. Внедрили завтра.',tool:'Система улучшений — правильно, но медленно',xp:15,oee:0.01,mood:3},
+    {t:'«Хорошая идея, давай попробуем прямо сейчас» — и через час спросить о результате',s:2,type:'good',fb:'Идея сработала: скорость укладки +15%. Упаковщик почувствовал себя соавтором.',tool:'Поддерживающий стиль + кайдзен: инициатива снизу',xp:30,oee:0.02,mood:15},
+    {t:'«Некогда, потом»',s:0,type:'bad',fb:'Идею не проверили. Упаковщик больше не предлагает.',tool:'Убитая инициатива = потеря кайдзен',xp:3,oee:0.0,mood:-8},
+   ]},
+  {id:'conflict',time:265,x:machinePairs[3].opX,y:machinePairs[3].opY,tag:'Работа с людьми · Конфликт',
+   title:'Резчик 7/8 и 5/6 не разговаривают второй день',
+   body:'Конфликт между операторами двух пар. Не передают листы, скорость упала на 15%, атмосфера напряжённая.',skill:'people',
+   opts:[
+    {t:'Поговорить с каждым наедине: что происходит, к чему ведёт, что случилось',s:2,type:'good',fb:'Недопонимание по приоритету листов. Свёл вместе. К вечеру работают нормально.',tool:'SBI + открытые вопросы',xp:30,oee:0.04,mood:12},
+    {t:'Не вмешиваться',s:0,type:'bad',fb:'Через три дня один попросился перевестись.',tool:'Попустительство в конфликте',xp:0,oee:-0.03,mood:-20},
+    {t:'Переставить одного на другой участок',s:1,type:'neu',fb:'Краткосрочно помогло. Причина не устранена.',tool:'Избегание вместо решения',xp:10,oee:0.01,mood:-3},
+    {t:'Разобрать ситуацию при всей бригаде',s:0,type:'bad',fb:'Оба закрылись. Напряжение выросло.',tool:'Публичная критика',xp:5,oee:-0.02,mood:-15},
+   ]},
+  {id:'authority',time:295,x:machinePairs[0].opX,y:machinePairs[0].opY,tag:'Авторитет · Влияние',
+   title:'Резчик 1/2 игнорирует смену формата раскроя',
+   body:'Ты сказал перейти на 2300×1600 (9с/деталь). Резчик продолжает 1900×1230 (116с/деталь). «Я так три года делаю». Бригада смотрит.',skill:'authority',
+   opts:[
+    {t:'Жёстко при всех: «я сказал — выполняй»',s:1,type:'neu',fb:'Выполнил. Затаил обиду. Саботаж по-тихому.',tool:'Авторитарный стиль: краткосрочно работает',xp:10,oee:0.01,mood:-15},
+    {t:'Уступить — он опытный',s:0,type:'bad',fb:'Бригада: старшего можно игнорировать.',tool:'Потеря авторитета',xp:0,oee:-0.02,mood:-10},
+    {t:'Пожаловаться начальнику',s:0,type:'bad',fb:'Разобрали. Бригада решила: старший — слабак.',tool:'Эскалация без попытки решить самому',xp:3,oee:0.0,mood:-20},
+    {t:'Наедине показать ему цифры (9с против 116с по замерам) и объяснить логику',s:2,type:'good',fb:'Увидел цифры — согласился. Публично не унижен.',tool:'Влияние через данные, не через власть',xp:35,oee:0.05,mood:5},
+   ]},
+  {id:'before_lunch',time:225,x:680,y:460,tag:'Планирование · СОП п.4.2',
+   title:'До обеда 10 мин — продукция не перемещена в зону отгрузки',
+   body:'По СОП п.4.2: за 10 минут до обеда упакованные пачки переместить в зону упаковки для отгрузки. Сейчас 12:50. Пачки стоят у станков.',skill:'task',
+   opts:[
+    {t:'Самому начать перемещать пачки',s:0,type:'bad',fb:'Перемещаешь ты. Бригада идёт на обед. Ты опоздал.',tool:'Старший работает вместо управления',xp:5,oee:0.0,mood:-5},
+    {t:'Поручить Упаковщику 1 организовать перемещение и доложить',s:2,type:'good',fb:'Справился. Вырос. Ты успел на обед.',tool:'Делегирование уровень 3',xp:28,oee:0.02,mood:8},
+    {t:'Дать обоим чёткую задачу: к 13:00 переместить все пачки в зону OZON/WB',s:2,type:'good',fb:'Успели. Следующая смена нашла чистые места. Отгрузка не задержана.',tool:'4W1H + дедлайн',xp:25,oee:0.02,mood:5},
+    {t:'Оставить на после обеда',s:0,type:'bad',fb:'Следующая смена начала с претензий. Отгрузка -20 мин.',tool:'Нарушение СОП п.4.2',xp:3,oee:-0.02,mood:-8},
+   ]},
+  {id:'debrief',time:430,x:360,y:560,tag:'Сбор информации · Разбор смены',
+   title:'Конец смены — как проводишь разбор?',
+   body:'138 листов из 150. Смена сложная. Команда устала. 5 минут на итог.',skill:'task',
+   opts:[
+    {t:'«Почему не выполнили план? Кто виноват?»',s:0,type:'bad',fb:'Все замолчали. Страх. Ничего не узнал.',tool:'Закрытый обвиняющий вопрос',xp:5,oee:-0.01,mood:-15},
+    {t:'Посмотреть данные станков самому',s:1,type:'neu',fb:'Часть причин найдена. Человеческий фактор — не в данных.',tool:'Данные без людей = неполная картина',xp:15,oee:0.01,mood:0},
+    {t:'Спросить команду: что мешало сегодня — по очереди, с начала смены',s:2,type:'good',fb:'3 причины найдены. Завтра исправим. Команда видит что разбор = улучшение.',tool:'Открытые вопросы + воронка вопросов',xp:30,oee:0.03,mood:8},
+    {t:'Не разбирать — все устали',s:0,type:'bad',fb:'Завтра те же 138. Цикл повторяется.',tool:'Нет культуры улучшений',xp:0,oee:-0.02,mood:0},
+   ]},
+  {id:'task_setting',time:145,x:packTables[0].op.x,y:packTables[0].op.y,tag:'Постановка задачи · 4W1H',
+   title:'Упаковщик 1 не знает план на сегодня',
+   body:'«Что сначала — OZON или WB? Сколько в пачке? Куда этикетку?» Вторая смена. Задача не поставлена чётко в начале смены.',skill:'task',
+   opts:[
+    {t:'«Спроси у Упаковщика 2»',s:0,type:'neu',fb:'Дал неверный приоритет. Пол-дня не тот заказ.',tool:'Делегирование без контроля',xp:5,oee:-0.02,mood:-5},
+    {t:'Дать конкретику: OZON первым, пачки по 50, к 13:00 — 300 штук, этикетка на лицевую сторону',s:2,type:'good',fb:'Ни одного вопроса за смену. К обеду — 310 штук.',tool:'4W1H: Что, Кто, Когда, Как проверим',xp:25,oee:0.03,mood:8},
+    {t:'Объяснить задачу и попросить повторить своими словами, что он будет делать',s:2,type:'good',fb:'Повторил правильно. Работает без ошибок.',tool:'4W1H + confirm back',xp:30,oee:0.04,mood:10},
+    {t:'«Смотри в СОП»',s:0,type:'bad',fb:'Час искал. Потеря времени.',tool:'Нет конкретики',xp:3,oee:-0.03,mood:-10},
+   ]},
+];
+
+G.scheduled=[...EVENTS];
+
+const keys={};
+window.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if((e.key==='Enter')&&G.running&&!G.eventActive&&!G.resultShowing){tryInteract();}
+});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+canvas.addEventListener('click',e=>{
+  if(G.eventActive||G.resultShowing)return;
+  const r=canvas.getBoundingClientRect();
+  const mx=(e.clientX-r.left)*WW/canvas.width;
+  const my=(e.clientY-r.top)*WH/canvas.height;
+  const ev=G.activeEvents.find(ev=>!G.resolved.has(ev.id)&&Math.hypot(mx-ev.x,my-ev.y)<55);
+  if(ev)openEvent(ev);
+});
+
+function tryInteract(){
+  const ev=G.activeEvents.find(ev=>!G.resolved.has(ev.id)&&Math.hypot(player.x-ev.x,player.y-ev.y)<75);
+  if(ev)openEvent(ev);
+}
+function openEvent(ev){
+  G.eventActive=true;
+  G.skillMax[ev.skill]+=2;
+  document.getElementById('et').textContent=ev.tag;
+  document.getElementById('en').textContent=ev.title;
+  document.getElementById('eb').textContent=ev.body;
+  const eo=document.getElementById('eo');eo.innerHTML='';
+  ev.opts.forEach((o,i)=>{
+    const b=document.createElement('button');b.className='ebtn';
+    b.innerHTML=`<span style="color:#555;margin-right:7px">${String.fromCharCode(65+i)}.</span>${o.t}`;
+    b.onclick=()=>resolveEvent(ev,o);eo.appendChild(b);
+  });
+  document.getElementById('ep').style.display='block';
+}
+function resolveEvent(ev,opt){
+  document.getElementById('ep').style.display='none';
+  G.resolved.add(ev.id);
+  G.activeEvents=G.activeEvents.filter(e=>e.id!==ev.id);
+  G.eventActive=false;
+  G.oee=Math.max(0.3,Math.min(1.0,G.oee+(opt.oee||0)));
+  G.mood=Math.max(0,Math.min(100,G.mood+(opt.mood||0)));
+  G.xp+=opt.xp||0;
+  G.skillScores[ev.skill]+=opt.s;
+  checkLevel();updateHUD();
+  // Show center banner
+  showResult(opt,ev);
+  addLog(`${fmtTime(G.time)} [${ev.skill}] ${opt.type==='good'?'✓':opt.type==='bad'?'✗':'~'}`);
+}
+function showResult(opt,ev){
+  G.resultShowing=true;
+  const rp=document.getElementById('rp');
+  rp.className=opt.type;
+  const icons={good:'✅',bad:'❌',neu:'⚠️'};
+  const titles={good:'Правильное решение!',bad:'Есть лучший вариант',neu:'Рабочее решение'};
+  document.getElementById('rt-icon').textContent=icons[opt.type];
+  document.getElementById('rt').textContent=titles[opt.type];
+  document.getElementById('rb').textContent=opt.fb;
+  const rxEl=document.getElementById('rx');
+  rxEl.className='rx '+opt.type;
+  rxEl.textContent=`+${opt.xp} XP · ОЕЕ ${opt.oee>=0?'+':''}${Math.round((opt.oee||0)*100)}% · Настроение ${opt.mood>=0?'+':''}${opt.mood||0}`;
+  document.getElementById('rcont').textContent=`Инструмент: ${opt.tool}`;
+  rp.style.display='block';
+}
+function closeResult(){
+  document.getElementById('rp').style.display='none';
+  G.resultShowing=false;
+}
+
+function checkLevel(){
+  const lvls=[{xp:0,n:'Рабочий в роли ст.'},{xp:60,n:'Ст. оператор'},{xp:150,n:'Уверенный ст.оп.'},{xp:280,n:'Системный лидер'}];
+  for(let i=lvls.length-1;i>=0;i--){if(G.xp>=lvls[i].xp){G.level=i+1;document.getElementById('lvl-badge').textContent=`Ур.${G.level} · ${lvls[i].n}`;break;}}
+}
+function addLog(l){G.logLines.push(l);if(G.logLines.length>5)G.logLines.shift();document.getElementById('logl').innerHTML=G.logLines.join('<br>');}
+function fmtTime(m){return`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
+function updateHUD(){
+  const oee=Math.round(G.oee*100);
+  const ov=document.getElementById('ov');
+  ov.textContent=oee+'%';ov.className='hv '+(oee>=70?'g':oee>=55?'w':'b');
+  document.getElementById('of').style.width=oee+'%';
+  document.getElementById('of').style.background=oee>=70?'#22c55e':oee>=55?'#f59e0b':'#D96A4A';
+  document.getElementById('shv').textContent=`${G.sheets}/${G.sheetsTarget}`;
+  document.getElementById('xv').textContent=G.xp+' XP';
+  const mv=document.getElementById('mv');
+  if(G.mood>=70){mv.textContent='😊 Хорошее';mv.className='hv g';}
+  else if(G.mood>=40){mv.textContent='😐 Нейтр.';mv.className='hv w';}
+  else{mv.textContent='😟 Плохое';mv.className='hv b';}
+  document.getElementById('timer').textContent=fmtTime(G.time);
+}
+
+// SEND to Google Sheets
+function sendResults(){
+  const btn=document.getElementById('send-btn');
+  const status=document.getElementById('send-status');
+  if(btn){btn.disabled=true;btn.textContent='Отправка...';}
+  const skillNames={task:'Постановка задач',people:'Работа с людьми',loss:'Видение потерь',authority:'Авторитет'};
+  const lvls=['','Рабочий в роли ст.','Старший оператор','Уверенный ст.оп.','Системный лидер'];
+  const skillsObj={};
+  Object.entries(G.skillScores).forEach(([k,v])=>{skillsObj[skillNames[k]]=(G.skillMax[k]?Math.round(v/G.skillMax[k]*100):0)+'%';});
+  const timeSec=gameStartMs?Math.round((Date.now()-gameStartMs)/1000):'';
+  const payload={
+    name:playerName,
+    group:playerGroup,
+    score:G.xp,
+    percent:Math.round(G.oee*100)+'%',
+    time:timeSec,
+    answers:{'ОЕЕ':Math.round(G.oee*100)+'%','Листов':G.sheets+'/'+G.sheetsTarget,'XP':G.xp,'Уровень':lvls[G.level]||'Ур.'+G.level,'Настроение':G.mood+'/100',...skillsObj}
+  };
+  fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
+  .then(()=>{if(status){status.textContent='\u2713 Результат отправлен руководителю';status.style.color='#22c55e';}if(btn){btn.disabled=false;btn.textContent='Отправить повторно';}})
+  .catch(()=>{if(status){status.textContent='Нет сети. Сохрани скриншот результата.';status.style.color='#E8856A';}if(btn){btn.disabled=false;}});
+}
+
+// DRAW
+function drawSprite(x,y,role,moving){
+  const px=wx(x),py=wy(y),sc=ws(3);
+  const bob=moving?Math.sin(Date.now()/150)*sc*2:0;
+  const cols={player:{body:'#2C3E63',hat:'#1a1a18'},rezchik:{body:'#378ADD',hat:'#f59e0b'},upak:{body:'#f59e0b',hat:'#378ADD'}};
+  const c=cols[role]||cols.rezchik;
+  // Shadow
+  ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(px,py+sc*8,sc*5,sc*2,0,0,Math.PI*2);ctx.fill();
+
+  if(role==='player'){
+    // === СТАРШИЙ СМЕНЫ — деловой костюм ===
+    // Ноги (тёмные брюки)
+    ctx.fillStyle='#23304d';
+    if(moving){ctx.fillRect(px-sc*2.5,py+bob+sc*1,sc*2.2,sc*5);ctx.fillRect(px+sc*0.3,py+bob+sc*1,sc*2.2,sc*5);}
+    else{ctx.fillRect(px-sc*2,py+sc*1,sc*4,sc*5);}
+    // Туфли
+    ctx.fillStyle='#15161a';
+    if(moving){ctx.fillRect(px-sc*2.7,py+bob+sc*5.6,sc*2.6,sc*1.4);ctx.fillRect(px+sc*0.1,py+bob+sc*5.6,sc*2.6,sc*1.4);}
+    else{ctx.fillRect(px-sc*2.2,py+sc*5.6,sc*4.4,sc*1.4);}
+    // Пиджак (корпус)
+    ctx.fillStyle=c.body;
+    ctx.fillRect(px-sc*3,py+bob-sc*4,sc*6,sc*5.2);
+    // Лацканы пиджака (V-вырез)
+    ctx.fillStyle='#1f2b45';
+    ctx.beginPath();ctx.moveTo(px-sc*3,py+bob-sc*4);ctx.lineTo(px,py+bob-sc*1);ctx.lineTo(px-sc*1.4,py+bob-sc*4);ctx.fill();
+    ctx.beginPath();ctx.moveTo(px+sc*3,py+bob-sc*4);ctx.lineTo(px,py+bob-sc*1);ctx.lineTo(px+sc*1.4,py+bob-sc*4);ctx.fill();
+    // Белая рубашка + галстук
+    ctx.fillStyle='#f0f0ec';ctx.beginPath();ctx.moveTo(px-sc*1.2,py+bob-sc*4);ctx.lineTo(px+sc*1.2,py+bob-sc*4);ctx.lineTo(px,py+bob-sc*1.2);ctx.fill();
+    ctx.fillStyle='#D96A4A';ctx.fillRect(px-sc*0.4,py+bob-sc*3.8,sc*0.8,sc*2.8);
+    // Руки в рукавах пиджака
+    ctx.fillStyle=c.body;
+    ctx.fillRect(px-sc*4.5,py+bob-sc*3,sc*1.5,sc*4.2);
+    ctx.fillRect(px+sc*3,py+bob-sc*3,sc*1.5,sc*4.2);
+    // Кисти рук
+    ctx.fillStyle='#FDBCB4';
+    ctx.fillRect(px-sc*4.4,py+bob+sc*1,sc*1.3,sc*1.2);
+    ctx.fillRect(px+sc*3.1,py+bob+sc*1,sc*1.3,sc*1.2);
+    // Голова
+    ctx.fillStyle='#FDBCB4';ctx.beginPath();ctx.arc(px,py+bob-sc*7,sc*3.5,0,Math.PI*2);ctx.fill();
+    // Волосы (аккуратная причёска)
+    ctx.fillStyle='#3a2e22';ctx.beginPath();ctx.arc(px,py+bob-sc*7.8,sc*3.5,Math.PI*1.05,Math.PI*1.95);ctx.fill();
+    ctx.fillRect(px-sc*3.5,py+bob-sc*8.2,sc*7,sc*1.4);
+    // ТЁМНЫЕ ОЧКИ
+    ctx.fillStyle='#0a0a0a';
+    ctx.fillRect(px-sc*2.6,py+bob-sc*7.4,sc*2.1,sc*1.6); // левая линза
+    ctx.fillRect(px+sc*0.5,py+bob-sc*7.4,sc*2.1,sc*1.6); // правая линза
+    ctx.fillRect(px-sc*0.5,py+bob-sc*6.9,sc*1,sc*0.5);   // переносица
+    // блик на очках
+    ctx.fillStyle='#ffffff55';ctx.fillRect(px-sc*2.3,py+bob-sc*7.2,sc*0.7,sc*0.5);ctx.fillRect(px+sc*0.8,py+bob-sc*7.2,sc*0.7,sc*0.5);
+    return;
+  }
+
+  // === ОБЫЧНЫЕ РАБОЧИЕ ===
+  // Legs
+  ctx.fillStyle=c.body;
+  if(moving){ctx.fillRect(px-sc*2.5,py+bob+sc*1,sc*2.2,sc*5);ctx.fillRect(px+sc*0.3,py+bob+sc*1,sc*2.2,sc*5);}
+  else{ctx.fillRect(px-sc*2,py+sc*1,sc*4,sc*5);}
+  // Body
+  ctx.fillRect(px-sc*3,py+bob-sc*4,sc*6,sc*5);
+  // Arms
+  ctx.fillRect(px-sc*4.5,py+bob-sc*3,sc*1.5,sc*4);
+  ctx.fillRect(px+sc*3,py+bob-sc*3,sc*1.5,sc*4);
+  // Head
+  ctx.fillStyle='#FDBCB4';ctx.beginPath();ctx.arc(px,py+bob-sc*7,sc*3.5,0,Math.PI*2);ctx.fill();
+  // Eyes
+  ctx.fillStyle='#333';ctx.fillRect(px-sc*1.5,py+bob-sc*8,sc*1,sc*1);ctx.fillRect(px+sc*0.5,py+bob-sc*8,sc*1,sc*1);
+  // Hat (каска)
+  ctx.fillStyle=c.hat;
+  ctx.beginPath();ctx.arc(px,py+bob-sc*11,sc*3.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.beginPath();ctx.arc(px,py+bob-sc*11,sc*3.2,Math.PI,0);ctx.fill();
+}
+function drawMachine(m){
+  ctx.fillStyle=m.on?'#2e2e4e':'#222234';ctx.strokeStyle=m.on?'#5a5aaa':'#3a3a5a';ctx.lineWidth=ws(1.5);
+  ctx.beginPath();ctx.roundRect(wx(m.x),wy(m.y),wx(m.x+m.w)-wx(m.x),wy(m.y+m.h)-wy(m.y),ws(4));ctx.fill();ctx.stroke();
+  const bx=wx(m.x+6),by=wy(m.y+8),bw=wx(m.x+m.w-6)-wx(m.x+6),bh=wy(m.y+14)-wy(m.y+8);
+  ctx.fillStyle='#111';ctx.fillRect(bx,by,bw,bh);
+  ctx.fillStyle=m.on?'#22c55e':'#D96A4A';ctx.fillRect(bx,by,bw*m.prog,bh);
+  ctx.fillStyle=m.on?'#22c55e':'#D96A4A';ctx.beginPath();ctx.arc(wx(m.x+m.w-8),wy(m.y+8),ws(4),0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#bbb';ctx.font=`${ws(7)}px 'Courier New'`;ctx.textAlign='center';
+  ctx.fillText(`Ст.${m.id}`,wx(m.x+m.w/2),wy(m.y+m.h/2+4));
+  [m.tT,m.tB].forEach(t=>{
+    ctx.fillStyle='#182818';ctx.strokeStyle='#254025';ctx.lineWidth=ws(1);
+    ctx.beginPath();ctx.roundRect(wx(t.x),wy(t.y),wx(t.x+t.w)-wx(t.x),wy(t.y+t.h)-wy(t.y),ws(3));ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#1e341e44';
+    for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(wx(t.x),wy(t.y+t.h*i/3));ctx.lineTo(wx(t.x+t.w),wy(t.y+t.h*i/3));ctx.stroke();}
+  });
+  const bg=m.bag;
+  ctx.fillStyle='#0a200a';ctx.strokeStyle='#163a16';ctx.lineWidth=ws(1);
+  ctx.beginPath();ctx.roundRect(wx(bg.x),wy(bg.y),wx(bg.x+bg.w)-wx(bg.x),wy(bg.y+bg.h)-wy(bg.y),ws(3));ctx.fill();ctx.stroke();
+  ctx.fillStyle='#3a7a3a';ctx.font=`${ws(5.5)}px 'Courier New'`;ctx.textAlign='center';
+  ctx.fillText('бэг',wx(bg.x+bg.w/2),wy(bg.y+bg.h/2+2));
+}
+function drawPallet(p){
+  const c1=MAT[p.c1]||'#888',c2=p.c2?MAT[p.c2]:null;
+  ctx.fillStyle='#4a3008';ctx.fillRect(wx(p.x-2),wy(p.y+p.h-5),wx(p.x+p.w+2)-wx(p.x-2),wy(p.y+p.h)-wy(p.y+p.h-5));
+  if(c2){
+    ctx.fillStyle=c1;ctx.fillRect(wx(p.x),wy(p.y+p.h/2),wx(p.x+p.w)-wx(p.x),wy(p.y+p.h-5)-wy(p.y+p.h/2));
+    ctx.fillStyle=c2;ctx.fillRect(wx(p.x),wy(p.y),wx(p.x+p.w)-wx(p.x),wy(p.y+p.h/2)-wy(p.y));
+    ctx.strokeStyle='#22222244';ctx.lineWidth=ws(0.5);
+    ctx.beginPath();ctx.moveTo(wx(p.x),wy(p.y+p.h/2));ctx.lineTo(wx(p.x+p.w),wy(p.y+p.h/2));ctx.stroke();
+  } else {
+    ctx.fillStyle=c1;ctx.fillRect(wx(p.x),wy(p.y),wx(p.x+p.w)-wx(p.x),wy(p.y+p.h-5)-wy(p.y));
+  }
+  ctx.strokeStyle='rgba(0,0,0,0.2)';ctx.lineWidth=ws(1);
+  ctx.strokeRect(wx(p.x),wy(p.y),wx(p.x+p.w)-wx(p.x),wy(p.y+p.h-5)-wy(p.y));
+  for(let i=1;i<5;i++){ctx.strokeStyle='rgba(0,0,0,0.1)';ctx.lineWidth=ws(0.3);ctx.beginPath();ctx.moveTo(wx(p.x),wy(p.y+p.h*i/6));ctx.lineTo(wx(p.x+p.w),wy(p.y+p.h*i/6));ctx.stroke();}
+  const light=(c1==='#f0f0f0'||c1==='#999'||c1==='#ffb6c1'||c1==='#87ceeb');
+  ctx.fillStyle=light?'#222':'#eee';
+  ctx.font=`bold ${ws(5)}px 'Courier New'`;ctx.textAlign='center';
+  const midY=c2?p.y+p.h*0.75:p.y+p.h/2-2;
+  ctx.fillText(p.c1+(p.c2?'/'+p.c2:''),wx(p.x+p.w/2),wy(midY-9));
+  ctx.font=`${ws(4.5)}px 'Courier New'`;
+  ctx.fillText(p.size,wx(p.x+p.w/2),wy(midY-2));
+  ctx.fillText('~500шт',wx(p.x+p.w/2),wy(midY+5));
+}
+function drawEventMarker(ev){
+  if(G.resolved.has(ev.id))return;
+  const pulse=0.55+0.45*Math.sin(Date.now()/280);
+  const ex=wx(ev.x),ey=wy(ev.y);
+  ctx.strokeStyle=`rgba(245,158,11,${pulse*0.4})`;ctx.lineWidth=ws(4);
+  ctx.beginPath();ctx.arc(ex,ey-ws(34),ws(45)*pulse,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle=`rgba(245,158,11,${0.75+0.25*pulse})`;
+  ctx.beginPath();ctx.arc(ex,ey-ws(34),ws(30),0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#111';ctx.font=`bold ${ws(36)}px sans-serif`;ctx.textAlign='center';
+  ctx.fillText('!',ex,ey-ws(22));
+}
+
+function draw(){
+  const cw=canvas.width,ch=canvas.height;
+  // тёплый пиксельный пол — шахматная плитка
+  ctx.fillStyle='#241d17';ctx.fillRect(0,0,cw,ch);
+  const ts=wx(30);
+  for(let y=0,ry=0;y<ch;y+=ts,ry++){
+    for(let x=0,rx=0;x<cw;x+=ts,rx++){
+      ctx.fillStyle=((rx+ry)%2===0)?'#2b2118':'#251c14';
+      ctx.fillRect(x,y,ts,ts);
+    }
+  }
+  // швы плитки
+  ctx.strokeStyle='#1b150f';ctx.lineWidth=1;
+  for(let x=0;x<cw;x+=ts){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,ch);ctx.stroke();}
+  for(let y=0;y<ch;y+=ts){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cw,y);ctx.stroke();}
+  // Zone backgrounds — тёплые полупрозрачные подложки (плитка просвечивает)
+  [[0,54,'rgba(40,32,22,0.55)'],[54,50,'rgba(90,68,38,0.20)'],[104,234,'rgba(70,66,72,0.16)'],[338,64,'rgba(90,68,38,0.20)'],[402,108,'rgba(70,78,52,0.16)'],[510,48,'rgba(90,68,38,0.20)'],[558,182,'rgba(92,66,40,0.20)']].forEach(([y,h,c])=>{
+    ctx.fillStyle=c;ctx.fillRect(0,wy(y),cw,wy(y+h)-wy(y));
+  });
+  // Zone labels
+  ctx.fillStyle='#6a5640';ctx.font=`${ws(7.5)}px 'Courier New'`;ctx.textAlign='left';
+  ctx.fillText('ЗОНА ХРАНЕНИЯ ЛИСТОВ (ПАЛЛЕТЫ ~500шт)',wx(55),wy(50));
+  ctx.fillText('ПЕРВЫЙ РЯД · СТАНКИ 1–8 (Watsun Duo + автоперекатный стол)',wx(55),wy(102));
+  ctx.fillText('ВТОРОЙ РЯД ОБОРУДОВАНИЯ',wx(55),wy(366));
+  ctx.fillText('ЗОНА УПАКОВКИ',wx(55),wy(507));
+  // Pallets
+  pallets.forEach(p=>drawPallet(p));
+  // Machine pairs
+  machinePairs.forEach(pair=>{
+    drawMachine(pair.m1);drawMachine(pair.m2);
+    drawSprite(pair.opX,pair.opY,'rezchik',false);
+    ctx.fillStyle='#555';ctx.font=`${ws(6.5)}px 'Courier New'`;ctx.textAlign='center';
+    ctx.fillText(pair.opName,wx(pair.opX),wy(pair.opY+16));
+  });
+  // Trash
+  ctx.fillStyle='#0a2a4a';ctx.strokeStyle='#1a5a8a';ctx.lineWidth=ws(1.5);
+  ctx.beginPath();ctx.roundRect(wx(trash.x),wy(trash.y),wx(trash.x+trash.w)-wx(trash.x),wy(trash.y+trash.h)-wy(trash.y),ws(3));ctx.fill();ctx.stroke();
+  ctx.fillStyle='#5aaaea';ctx.font=`bold ${ws(5.5)}px 'Courier New'`;ctx.textAlign='center';
+  ctx.fillText('БЭГИ',wx(trash.x+trash.w/2),wy(trash.y+trash.h/2));ctx.fillText('отходы',wx(trash.x+trash.w/2),wy(trash.y+trash.h/2+8));
+  // Row 2
+  row2.forEach(obj=>{
+    let fc='#242440',sc='#484880';
+    if(obj.type==='lam'){fc='#082808';sc='#155a15';}
+    else if(obj.type==='uv'){fc='#180830';sc='#402880';}
+    else if(obj.type==='shelf'){fc='#2e1e05';sc='#5a3a10';}
+    else if(obj.type==='plastic'){fc='#082808';sc='#155a15';}
+    else if(obj.type==='st9'){fc='#2a1e3a';sc='#553080';}
+    ctx.fillStyle=fc;ctx.strokeStyle=sc;ctx.lineWidth=ws(1.5);
+    ctx.beginPath();ctx.roundRect(wx(obj.x),wy(obj.y),wx(obj.x+obj.w)-wx(obj.x),wy(obj.y+obj.h)-wy(obj.y),ws(4));ctx.fill();ctx.stroke();
+    if(obj.type==='uv'){ctx.fillStyle='#6020aa33';ctx.fillRect(wx(obj.x+4),wy(obj.y+4),wx(obj.x+obj.w-4)-wx(obj.x+4),wy(obj.y+obj.h-4)-wy(obj.y+4));}
+    if(obj.type==='plastic'&&obj.conv){const cv=obj.conv;ctx.fillStyle='#224422';ctx.fillRect(wx(cv.x),wy(cv.y),wx(cv.x+cv.w)-wx(cv.x),wy(cv.y+cv.h)-wy(cv.y));ctx.strokeStyle='#446644';ctx.lineWidth=ws(0.5);for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(wx(cv.x+i*5),wy(cv.y));ctx.lineTo(wx(cv.x+i*5),wy(cv.y+cv.h));ctx.stroke();}}
+    ctx.fillStyle='#bbb';ctx.font=`${ws(6.5)}px 'Courier New'`;ctx.textAlign='center';
+    const lines=obj.label.split('\n');
+    lines.forEach((l,i)=>ctx.fillText(l,wx(obj.x+obj.w/2),wy(obj.y+obj.h/2+(i-lines.length/2+0.5)*10)));
+    if(obj.type==='st9'){
+      [obj.tL,obj.tR].forEach(t=>{ctx.fillStyle='#182818';ctx.strokeStyle='#254025';ctx.lineWidth=ws(1);ctx.beginPath();ctx.roundRect(wx(t.x),wy(t.y),wx(t.x+t.w)-wx(t.x),wy(t.y+t.h)-wy(t.y),ws(3));ctx.fill();ctx.stroke();});
+      drawSprite(obj.opX,obj.opY,'rezchik',false);
+    }
+  });
+  // Pack
+  packTables.forEach(t=>{
+    ctx.fillStyle='#221505';ctx.strokeStyle='#4a2a0a';ctx.lineWidth=ws(1.5);
+    ctx.beginPath();ctx.roundRect(wx(t.x),wy(t.y),wx(t.x+t.w)-wx(t.x),wy(t.y+t.h)-wy(t.y),ws(4));ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ccc';ctx.font=`${ws(6.5)}px 'Courier New'`;ctx.textAlign='center';
+    ctx.fillText(t.label,wx(t.x+t.w/2),wy(t.y+t.h/2+3));
+    if(t.op)drawSprite(t.op.x,t.op.y,'upak',false);
+  });
+  palletsOut.forEach(t=>{
+    ctx.fillStyle='#1a1505';ctx.strokeStyle='#3a2808';ctx.lineWidth=ws(1);
+    ctx.beginPath();ctx.roundRect(wx(t.x),wy(t.y),wx(t.x+t.w)-wx(t.x),wy(t.y+t.h)-wy(t.y),ws(4));ctx.fill();ctx.stroke();
+    ctx.fillStyle='#777';ctx.font=`${ws(6.5)}px 'Courier New'`;ctx.textAlign='center';
+    ctx.fillText(t.label,wx(t.x+t.w/2),wy(t.y+t.h/2+3));
+  });
+  // Event markers
+  G.activeEvents.forEach(ev=>drawEventMarker(ev));
+  // Player
+  const moving=keys['ArrowLeft']||keys['ArrowRight']||keys['ArrowUp']||keys['ArrowDown']||keys['a']||keys['d']||keys['w']||keys['s'];
+  drawSprite(player.x,player.y,'player',moving);
+  // Near hint
+  const near=G.activeEvents.find(ev=>!G.resolved.has(ev.id)&&Math.hypot(player.x-ev.x,player.y-ev.y)<75);
+  const hint=document.getElementById('ehint');
+  if(near&&!G.eventActive&&!G.resultShowing){hint.style.display='block';hint.textContent=`[ ENTER ] ${near.title.slice(0,42)}...`;}
+  else hint.style.display='none';
+}
+
+let last=0,gameAcc=0;
+function update(ts){
+  if(!G.running)return;
+  const dt=Math.min((ts-last)/1000,0.1);last=ts;
+  if(!G.eventActive&&!G.resultShowing){
+    let dx=0,dy=0;
+    if(keys['ArrowLeft']||keys['a']||keys['A'])dx=-1;
+    if(keys['ArrowRight']||keys['d']||keys['D'])dx=1;
+    if(keys['ArrowUp']||keys['w']||keys['W'])dy=-1;
+    if(keys['ArrowDown']||keys['s']||keys['S'])dy=1;
+    if(dx!==0&&dy!==0)dy=0; // no diagonal
+    const nx=player.x+dx*player.speed*dt,ny=player.y+dy*player.speed*dt;
+    if(inCorridor(nx,player.y)&&nx>10&&nx<WW-10)player.x=nx;
+    if(inCorridor(player.x,ny)&&ny>10&&ny<WH-10)player.y=ny;
+    gameAcc+=dt*G.speed;
+    if(gameAcc>=1){
+      G.time+=Math.floor(gameAcc);gameAcc-=Math.floor(gameAcc);
+      G.sheets=Math.min(G.sheetsTarget+20,Math.floor((G.time-8*60)*G.oee*0.28));
+      updateHUD();
+    }
+    machinePairs.forEach(p=>{
+      p.m1.prog+=dt*G.speed*0.11;if(p.m1.prog>1)p.m1.prog=0;
+      p.m2.prog+=dt*G.speed*0.11;if(p.m2.prog>1)p.m2.prog=0;
+    });
+    const elapsed=G.time-8*60;
+    // Следующее событие появляется только если нет активных нерешённых
+    const hasActive=G.activeEvents.some(e=>!G.resolved.has(e.id));
+    if(!hasActive){
+      let added=false;
+      G.scheduled=G.scheduled.filter(ev=>{
+        if(!added&&elapsed>=ev.time&&!G.resolved.has(ev.id)){
+          if(!G.activeEvents.find(a=>a.id===ev.id)){
+            G.activeEvents.push(ev);
+            addLog(`${fmtTime(G.time)} Событие: ${ev.skill}`);
+            added=true;
+          }
+          return false;
+        }
+        return true;
+      });
+    }
+    if(G.time>=G.timeEnd){endGame();return;}
+  }
+  draw();requestAnimationFrame(update);
+}
+
+function endGame(){
+  G.running=false;
+  document.getElementById('fin').style.display='flex';
+  const oee=Math.round(G.oee*100);
+  document.getElementById('ft').textContent=oee>=70?'🏆 Смена выполнена!':'📋 Смена завершена';
+  document.getElementById('fs2').textContent=`${playerName} · ${oee>=70?'Цель достигнута — ОЕЕ выше 70%':'ОЕЕ ниже цели. Есть куда расти.'}`;
+  document.getElementById('fsh').textContent=G.sheets;
+  document.getElementById('fo').textContent=oee+'%';
+  document.getElementById('fx').textContent=G.xp+' XP';
+  const lvls=['','Рабочий в роли ст.','Старший оператор','Уверенный ст.оп.','Системный лидер'];
+  document.getElementById('fl2').textContent=lvls[G.level]||'Ур.'+G.level;
+  // Skill bars - ALL 4 always shown
+  const skillColors={task:'#378ADD',people:'#22c55e',loss:'#f59e0b',authority:'#D96A4A'};
+  const skillNames={task:'Постановка задач',people:'Работа с людьми',loss:'Видение потерь',authority:'Авторитет'};
+  const skillDesc={
+    task:'4W1H, делегирование, confirm back, разбор смены',
+    people:'SBI, GROW, конфликты, наставничество',
+    loss:'Перекрываемое время, 5С, запасы, остановки',
+    authority:'Влияние, авторитет, стиль управления'
+  };
+  const sb=document.getElementById('skill-bars');sb.innerHTML='';
+  const allSkills=Object.entries(G.skillScores).map(([k,v])=>({k,v,max:Math.max(G.skillMax[k],2),pct:G.skillMax[k]?Math.round(v/G.skillMax[k]*100):0}));
+  allSkills.forEach(s=>{
+    const noData=G.skillMax[s.k]===0;
+    sb.innerHTML+=`<div class="skill-row">
+      <div class="sn">${skillNames[s.k]}</div>
+      <div class="sb"><div class="sbf" style="width:${noData?0:s.pct}%;background:${skillColors[s.k]}"></div></div>
+      <div class="sv">${noData?'—':s.pct+'%'}</div>
+      <div class="sk">${noData?'не встретилось':skillDesc[s.k].split(',')[0]}</div>
+    </div>`;
+  });
+  // Verdict
+  const verdicts=[[0,60,'Много решений принято интуитивно, без инструментов. Это нормальная стартовая точка — именно здесь начинается рост.'],[61,130,'Хороший старт. Часть инструментов применяешь правильно. Углубляй 4W1H и SBI — они дают быстрый результат в цехе.'],[131,220,'Уверенная работа. Видишь потери, управляешь с уважением. Работай над системностью — профилактика вместо тушения.'],[221,999,'Системный лидер. Команда растёт, ОЕЕ растёт, конфликты решаются. Следующий шаг — обучать других.']];
+  const v=verdicts.find(([lo,hi])=>G.xp>=lo&&G.xp<=hi);
+  document.getElementById('fv2').textContent=v?v[2]:'';
+  const sorted=allSkills.filter(s=>G.skillMax[s.k]>0).sort((a,b)=>b.pct-a.pct);
+  const strong=sorted[0];const grow=sorted[sorted.length-1];
+  if(strong)document.getElementById('fstr').innerHTML=`<b>${skillNames[strong.k]} — ${strong.pct}%</b><br>Здесь принимаешь правильные решения чаще всего. Это твоя точка опоры в работе с командой.`;
+  else document.getElementById('fstr').textContent='Недостаточно данных для анализа.';
+  if(grow&&grow.k!==strong?.k)document.getElementById('fgrow').innerHTML=`<b>${skillNames[grow.k]} — ${grow.pct}%</b><br>Наибольший потенциал роста. Разберём на обучении: инструменты и реальные ситуации.`;
+  else document.getElementById('fgrow').textContent='Все навыки развиты примерно одинаково.';
+  const recMap={task:'Инструменты: 4W1H, confirm back, уровни делегирования, воронка вопросов.',people:'Инструменты: SBI, GROW-разговор, ситуационное лидерство, открытые вопросы.',loss:'Инструменты: перекрываемое время (СОП п.2), 5С чек-лист, 5 Почему, карта потока.',authority:'Инструменты: влияние через данные, ситуационный стиль, тет-а-тет разговор.'};
+  const weakest=sorted.length?sorted[sorted.length-1].k:'task';
+  document.getElementById('frec').innerHTML=`Фокус на обучении: <b>${skillNames[weakest]}</b><br>${recMap[weakest]}`;
+  sendResults();
+}
+
+function startGame(){
+  const inp=document.getElementById('name-inp');
+  const name=inp.value.trim();
+  if(!name){document.getElementById('name-err').style.display='block';inp.focus();return;}
+  if(!playerGroup){document.getElementById('group-err').style.display='block';return;}
+  playerName=name;
+  gameStartMs=Date.now();
+  document.getElementById('name-err').style.display='none';
+  document.getElementById('group-err').style.display='none';
+  document.getElementById('name-badge').textContent=`👤 ${name}`;
+  document.getElementById('ss').style.display='none';
+  G.running=true;last=performance.now();requestAnimationFrame(update);
+}
+// Group selection
+document.querySelectorAll('.grp-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.grp-btn').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel');
+    playerGroup=b.getAttribute('data-group');
+    document.getElementById('group-err').style.display='none';
+  });
+});
+function toggleSpeed(){ /* скорость фиксирована x6 */ }
+updateHUD();
+</script>
+</body>
+</html>
